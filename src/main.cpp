@@ -9,25 +9,31 @@
 #include "HyperParameters.h"
 
 
-
-//PROBLEM: TARGETS MUST NOT REPEAT-> TODO: sum same-target scores  SHaredNet::runDataset
-//Convention: merge neurons at the end of the vector (neurons[size -i]) and apply terminals to the beggining (neurons[i]), so you're less likely to have merged neurons in terminals (which wouldn't break everything but the terminal would still only refer to the predesignated network)
-using namespace std;
-int main(int argc, char *argv[]){
-	
-	/*
-	//UNcomment this but comment the rest if you want to see dataset action
-	int TRAIN_WINDOW = 15;
-	int TEST_WINDOW = 15;
-	int NULL_WINDOW = 3;
-	int TOTAL_ITERATIONS = 10000000;
-	int OPTIMIZE_ITERATIONS = 2000;
+void datasetAssay(){		
+	int TRAIN_WINDOW = 30;
+	int TEST_WINDOW = 10;
+	int NULL_WINDOW = 5;
+	int TOTAL_ITERATIONS = 100000;
+	int OPTIMIZE_ITERATIONS = 100;
 
 	HyperParameters hp1;
 	HyperParameters hp2;
-	hp1.NEURON_SIZE = 20;
-	hp2.NEURON_SIZE = 20;
-	string PATH = "datasets/papa_gpt_generated.csv";
+	// (lr, reg, entropy_factor, decay, u_decay, det, firing_value, c_factor, alpha)
+	// 0.00225, 0.762, 0, 0.302, 0.316, 0.692, -0.194, 0.738, -0.269,.102,
+
+	hp1.lr = 0.1;
+	hp1.reg = 0.7;
+	hp1.entropy_factor = 0.3;
+	hp1.decay = 0.3;
+	hp1.u_decay = 0.5;
+	hp1.determinism = 0.5;
+	hp1.firing_value=1.0;
+	hp1.contrib_factor= 1.0;
+	hp1.alpha = 0.7;
+
+	hp1.NEURON_SIZE =30;
+	hp2.NEURON_SIZE = 10;
+	string PATH = "datasets/papa_gpt_generated3.csv";
 	SharedNetwork shared_net;
 
 	shared_net.makeSubNetwork(hp1);
@@ -42,9 +48,11 @@ int main(int argc, char *argv[]){
 		shared_net.mergeNeuron(shared_net.sub_networks[0]->neurons[hp1.NEURON_SIZE-1-i], shared_net.sub_networks[1]->neurons[hp2.NEURON_SIZE-1-i]);
 	}
 
-	shared_net.runDataset(TOTAL_ITERATIONS, TRAIN_WINDOW, TEST_WINDOW, NULL_WINDOW, OPTIMIZE_ITERATIONS, 6969);
-	
-	/*	//Nethack screen bits is 5x5x2 = 50
+	shared_net.runDataset(TOTAL_ITERATIONS, TRAIN_WINDOW, TEST_WINDOW, NULL_WINDOW, OPTIMIZE_ITERATIONS, 6969, "test.csv");
+}
+
+void nethackAssay(){
+	//Nethack screen bits is 5x5x2 = 50
 	HyperParameters hp1;
 	HyperParameters hp2;
 	HyperParameters hp3;
@@ -82,9 +90,9 @@ int main(int argc, char *argv[]){
 	shared_net.data_manager->makeNethackManager(INPUT_INDEXES, OUTPUT_INDEX);
 
 	shared_net.runNethackOnline(300000, 2);
-	*/
+}
 
-	/*
+void playgroundAssay(){
 
 	vector<HyperParameters> hp = {HyperParameters(30), HyperParameters(30), HyperParameters(30)};
 
@@ -138,7 +146,10 @@ int main(int argc, char *argv[]){
 
 
 	shared_net.runPlayground(1000, 10000, true, 2);
-	*/
+}
+
+
+void logicAssay(){
 
 	vector<HyperParameters> hp = {HyperParameters(30), HyperParameters(30), HyperParameters(30)};
 
@@ -174,8 +185,8 @@ int main(int argc, char *argv[]){
 	using Rule = DataManager::LogicTest::LogicRule;
 
 	vector<Rule> rules = {
-		Rule(shared_net.data_manager->terminals[0].get(), shared_net.data_manager->terminals[1].get(), 0),
-		Rule(shared_net.data_manager->terminals[2].get(), shared_net.data_manager->terminals[3].get(), 1)
+		Rule(shared_net.data_manager->terminals[0].get(), shared_net.data_manager->terminals[1].get(), 4),
+		Rule(shared_net.data_manager->terminals[2].get(), shared_net.data_manager->terminals[3].get(), 4)
 	};
     //dataset is [rule/transmitter][datapoint][bit]-shaped
 
@@ -189,6 +200,14 @@ int main(int argc, char *argv[]){
 	get<DataManager::LogicTest>(shared_net.data_manager->data_source).rules = rules;
  	
  	//size_t iterations, size_t window, size_t rest_time, vector<vector<vector<uint8_t>>> dataset, int optimize_period
-	shared_net.runLogicTest(10000, 1000, 10, dataset, 10);
+	shared_net.runLogicTest(10000, 1000, 10, dataset, 10, "test.csv");
+}
+
+//PROBLEM: TARGETS MUST NOT REPEAT-> TODO: sum same-target scores  SHaredNet::runDataset
+//Convention: merge neurons at the end of the vector (neurons[size -i]) and apply terminals to the beggining (neurons[i]), so you're less likely to have merged neurons in terminals (which wouldn't break everything but the terminal would still only refer to the predesignated network)
+using namespace std;
+int main(int argc, char *argv[]){
+
+	datasetAssay();
 	return 0;
 }

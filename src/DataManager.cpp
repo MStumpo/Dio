@@ -393,7 +393,7 @@ double DataManager::LogicTest::LogicRule::logicScore(DataManager* manager){
             break;
     }
 
-    for(size_t b = 0; b < receiver->coordinates.size(); b++) score += (receiver->coordinates[b]->value == result) ? 1.0/receiver->values.size() : -1.0/receiver->values.size();
+    for(size_t b = 0; b < receiver->coordinates.size(); b++) score += (receiver->coordinates[b]->value == result ? 1.0/receiver->values.size() : -1.0)/receiver->values.size();
 
 
     return score;

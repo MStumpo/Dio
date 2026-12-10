@@ -164,16 +164,24 @@ void SharedNetwork::clampData(){
 }
 
 
-void SharedNetwork::runDataset(int iterations, int train_window, int test_window, int null_window =0, int optimize_period = -1, int verb = 0){
+void SharedNetwork::runDataset(int iterations, int train_window, int test_window, int null_window, int optimize_period , int verb, string out_file_name){
     //Verbose: 0- nothing 1- scores 2 - network 3- network + adj 4-hps
 
     vector<double> current_scores(data_manager->score_calculators.size(), 0.0);
+    int score_steps = 0;
+
     string message;
+
+    fstream fout;
+    if(out_file_name != ""){
+        fout.open(out_file_name);
+        fout << "Iteration, score,\n";
+    }
     for(int i = 0; i < iterations; i++){
 	for(int t = 0; t < train_window + null_window + test_window; t++ ){
             message = "";
             if(verb >= 4){
-                message.append(" HyperParameters (lr, reg, entropy_factor, decay, u_decay, det, firing_value, c_factor): \n");
+                message.append(" HyperParameters (lr, reg, entropy_factor, decay, u_decay, det, firing_value, c_factor, alpha): \n");
                 for(auto& net : sub_networks){
                     for(int p = 0; p < net->hp.size(); p++) message.append(format(" {:.3},", net->hp[p]));
                     message.append("\n");
@@ -187,7 +195,7 @@ void SharedNetwork::runDataset(int iterations, int train_window, int test_window
             for(auto& net : sub_networks) message.append(format(" {}|", net->networkString()));
             }if(verb >= 1){
                 message.append("\n SCORES: ");
-                for(double score : current_scores) message.append(format(" {:} : " ,score/((1+i%optimize_period)*test_window)));
+                for(double score : current_scores) message.append(format(" {:} : " ,score/score_steps));
             }
             if (verb> 0) progress_bar(i, iterations, message);
             if(t == 0) for(unique_ptr<DataTerminal>& terminal : data_manager->terminals) terminal->clamped = true;
@@ -198,28 +206,31 @@ void SharedNetwork::runDataset(int iterations, int train_window, int test_window
             clampData();
 
         	updateTrace();
-        	if(t < train_window) for(auto& net : sub_networks) net->adj.updateAdj();
+            /*if(t < train_window)*/ for(auto& net : sub_networks) net->adj.updateAdj();
 
             if(t >= train_window + null_window){
                 for(int s = 0; s < current_scores.size(); s++){
-		              current_scores[s] += data_manager->score_calculators[s].score(); //don't forget to avg later
+		              current_scores[s] += data_manager->score_calculators[s].score();
+                      score_steps++;
                 }
             }
         }
 
-        if(i%optimize_period == 0){
+        if(i > 0 && i%optimize_period == 0){
             for(int s = 0; s < current_scores.size(); s++){
-                current_scores[s] /= optimize_period*test_window; //don't forget to avg later
                 for(auto& target : data_manager->score_calculators[s].targets){
-                    target->opt.update(target->hp, current_scores[s]); //PROBLEM: TARGETS MUST NOT REPEAT-> TODO: sum same-target scores
+                    target->opt.update(target->hp, current_scores[s]/score_steps); 
                     target->hp = target->opt.propose();
                 }
             }
             current_scores = vector<double>(data_manager->score_calculators.size(), 0.0);
-            //resetRandom();
+            score_steps = 0;
         }
         get<DataManager::Dataset>(data_manager->data_source).updateCurrentValues(data_manager.get());
+
+        if(out_file_name != "") for(double score : current_scores) fout << i << "," << (score/((1+i%optimize_period)*test_window)) << "\n";
     }
+    if(out_file_name != "") fout.close();
 }
 void SharedNetwork::runNethackOnline(int n_games = 300, int verb = 69){
     DataManager::NethackManager& nh = get<DataManager::NethackManager>(data_manager->data_source);
@@ -334,54 +345,66 @@ void SharedNetwork::runPlayground(size_t iterations, size_t window, bool optimiz
     }
 }
 
-void SharedNetwork::runLogicTest(size_t iterations, size_t window, size_t rest_time, vector<vector<vector<uint8_t>>> dataset, int optimize_period){
+void SharedNetwork::runLogicTest(size_t iterations, size_t window, size_t rest_time, vector<vector<vector<uint8_t>>> dataset, int optimize_period, string out_file_name){
     //dataset is [rule/transmitter][datapoint][bit]-shaped
+
+    fstream fout;
+
+    if(out_file_name != ""){
+        fout.open(out_file_name);
+        fout << "Iteration, score,\n";
+    }
 
     for(size_t i = 0; i < iterations; i++){
         for(auto& rule : get<DataManager::LogicTest>(data_manager->data_source).rules) rule.transmitter->clamped = true;
-        double av_reward = 0;
+        double reward_sum = 0;
 
-        for(size_t d = 0; d < dataset.size(); d++) for(size_t t = 0; t < window; t++){
-            
-            string message = format("ITERATION {}/{} , reward {}|\n", i, iterations, av_reward);
-            message.append("\n NETS: ");
-            for(auto& net : sub_networks) message.append(format(" {}|", net->networkString()));
-            progress_bar(i*window + t, iterations*window, message);
-            
-            for(size_t r = 0; r < get<DataManager::LogicTest>(data_manager->data_source).rules.size(); r++) get<DataManager::LogicTest>(data_manager->data_source).rules[r].transmitter->values = dataset[r][d];
-            clampData();
-            neuronFiring();
-            clampData();
-            updateTrace();
-
-            //per neuron reward so return a vector like {Nan, Nan, ..., reward_actual_value, Nan, ...} so the clamped neurons learn via reinforcement and the others rearrange
-            
-            //with playground for now it's all applied to the whole network so now let's try to uhm I am so bored
-            for(auto& rule : get<DataManager::LogicTest>(data_manager->data_source).rules){ 
-                //WARNING: assuming each terminal is delegated to only one network so I'll just check the first neuron and the first network it belongs to
-                double reward = rule.logicScore(data_manager.get());
-                for(auto& neuron : rule.transmitter->coordinates[0]->members[0]->neurons) neuron->reward = reward; //I am in constant pain
-                for(auto& neuron : rule.receiver->coordinates[0]->members[0]->neurons) neuron->reward = reward; //Wa how did you guess that I'm not a professional programmer?
+        for(size_t d = 0; d < dataset.size(); d++){ 
+            for(size_t t = 0; t < window; t++){
+                string message = format("ITERATION {}/{} , reward {}|\n", i, iterations, reward_sum/((1+d)*(1+t)));
+                message.append("\n NETS: ");
+                for(auto& net : sub_networks) message.append(format(" {}|", net->networkString()));
+                progress_bar(i*window + t, iterations*window, message);
                 
-                av_reward += reward/(dataset.size()*window*get<DataManager::LogicTest>(data_manager->data_source).rules.size());
+                for(size_t r = 0; r < get<DataManager::LogicTest>(data_manager->data_source).rules.size(); r++) get<DataManager::LogicTest>(data_manager->data_source).rules[r].transmitter->values = dataset[r][d];
+                clampData();
+                neuronFiring();
+                clampData();
+                updateTrace();
+
+                //per neuron reward so return a vector like {Nan, Nan, ..., reward_actual_value, Nan, ...} so the clamped neurons learn via reinforcement and the others rearrange
+                
+                //with playground for now it's all applied to the whole network so now let's try to uhm I am so bored
+                for(auto& rule : get<DataManager::LogicTest>(data_manager->data_source).rules){ 
+                    //WARNING: assuming each terminal is delegated to only one network so I'll just check the first neuron and the first network it belongs to
+                    double reward = rule.logicScore(data_manager.get());
+                    for(auto& neuron : rule.transmitter->coordinates[0]->members[0]->neurons) neuron->reward = reward; //I am in constant pain
+                    for(auto& neuron : rule.receiver->coordinates[0]->members[0]->neurons) neuron->reward = reward; //Wa how did you guess that I'm not a professional programmer?
+                    
+                    reward_sum += reward/get<DataManager::LogicTest>(data_manager->data_source).rules.size();
+                }
+                for(auto& net : sub_networks) net->adj.updateAdj();
+            
             }
-            for(auto& net : sub_networks) net->adj.updateAdj();
-        
+            for(size_t rest = 0; rest < rest_time; rest++){
+                for(auto& rule : get<DataManager::LogicTest>(data_manager->data_source).rules) rule.transmitter->clamped = false;
+                neuronFiring();
+                updateTrace();
+            }
         }
 
-        for(size_t rest = 0; rest < rest_time; rest++){
-            for(auto& rule : get<DataManager::LogicTest>(data_manager->data_source).rules) rule.transmitter->clamped = false;
-            neuronFiring();
-            updateTrace();
-        }
+        if(out_file_name != "")         fout << iterations << "," << reward_sum/((1+dataset.size())*(1+window)) <<"\n";
 
-        if(iterations%optimize_period == 0){
-            av_reward /= window;
+
+        if(i > 0 && i%optimize_period == 0){
+            reward_sum /= window;
             for (auto& target : sub_networks)
             {
-                target->opt.update(target->hp, 1.0 - 0.5*pow(1 - av_reward, 2.0));
+                target->opt.update(target->hp, 1.0 - 0.5*pow(1 - reward_sum/((1+dataset.size())*(1+window)), 2.0));
                 target->hp = target->opt.propose();
             }
         }
     }
+
+    if(out_file_name != "") fout.close();
 }
