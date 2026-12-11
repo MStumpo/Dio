@@ -39,16 +39,16 @@ void datasetAssay(){
 	shared_net.makeSubNetwork(hp1);
 	shared_net.makeSubNetwork(hp2);
 
-	shared_net.data_manager->makeDatasetManager(PATH);
-	shared_net.data_manager->createScoreRule({1},{1.0},{0,1}); // createScoreRule(vector<int> TERMINAL ----> ids, vector<double> weights, vector<int> eval_ids
-	shared_net.data_manager->terminals[0]->calibration = true;
-
-
 	for(int i = 0; i < 5; i++){
 		shared_net.mergeNeuron(shared_net.sub_networks[0]->neurons[hp1.NEURON_SIZE-1-i], shared_net.sub_networks[1]->neurons[hp2.NEURON_SIZE-1-i]);
 	}
 
-	shared_net.runDataset(TOTAL_ITERATIONS, TRAIN_WINDOW, TEST_WINDOW, NULL_WINDOW, OPTIMIZE_ITERATIONS, 6969, "test.csv");
+	DataManager data_manager(&shared_net);
+	data_manager.makeDatasetManager(PATH);
+	data_manager.createScoreRule({1},{1.0},{0,1}); // createScoreRule(vector<int> TERMINAL ----> ids, vector<double> weights, vector<int> eval_ids
+	data_manager.terminals[0]->calibration = true;
+
+	data_manager.runDataset(TOTAL_ITERATIONS, TRAIN_WINDOW, TEST_WINDOW, NULL_WINDOW, OPTIMIZE_ITERATIONS, 6969, "test.csv");
 }
 
 void nethackAssay(){
@@ -87,9 +87,11 @@ void nethackAssay(){
 
 	shared_net.mergeNeuronsFromMatrix(MERGE_MATRIX, false);
 
-	shared_net.data_manager->makeNethackManager(INPUT_INDEXES, OUTPUT_INDEX);
+	DataManager data_manager(&shared_net);
 
-	shared_net.runNethackOnline(300000, 2);
+	data_manager.makeNethackManager(INPUT_INDEXES, OUTPUT_INDEX);
+
+	data_manager.runNethackOnline(300000, 2);
 }
 
 void playgroundAssay(){
@@ -126,26 +128,29 @@ void playgroundAssay(){
 	t5.coordinates = vector<NeuronPointer>(shared_net.sub_networks[1]->neurons.begin(), shared_net.sub_networks[1]->neurons.begin() + 6);
 	t6.coordinates = vector<NeuronPointer>(shared_net.sub_networks[1]->neurons.begin()+7, shared_net.sub_networks[1]->neurons.begin() + 7+4);
 	t7.coordinates = vector<NeuronPointer>(shared_net.sub_networks[0]->neurons.begin()+4+1, shared_net.sub_networks[0]->neurons.begin() + 4+2);
+
+	DataManager data_manager(&shared_net);
+
     
 	for(DataTerminal t : {t0,t1,t2,t3, t4, t5,t6,t7}){
-		shared_net.data_manager->terminals.push_back(make_unique<DataTerminal>(move(t))); //yes I know there's no point in assigning ids if everything just mentions them by vector index but uhm uuuhm uuuuuuh
+		data_manager.terminals.push_back(make_unique<DataTerminal>(move(t))); //yes I know there's no point in assigning ids if everything just mentions them by vector index but uhm uuuhm uuuuuuh
 	}
 
     //Switch(DataTerminal* transmit, vector<vector<uint8_t>> trig, bool clamps = false, double rew = 0): 
 	using Switch = DataManager::Playground::Switch;
 	vector<Switch> myswitches= {
-		Switch(shared_net.data_manager->terminals[0].get(), {{0,0,1,1}}, true, 0.3),
-		Switch(shared_net.data_manager->terminals[1].get(), {{0,0,1,1,0,0,1,1}, {0,0,1,1,1,1,0,0}}, false, 0.5),
-		Switch(shared_net.data_manager->terminals[2].get(), {{0,1,0,0}, {1,0,0,0}}, true, 0.2)
+		Switch(data_manager.terminals[0].get(), {{0,0,1,1}}, true, 0.3),
+		Switch(data_manager.terminals[1].get(), {{0,0,1,1,0,0,1,1}, {0,0,1,1,1,1,0,0}}, false, 0.5),
+		Switch(data_manager.terminals[2].get(), {{0,1,0,0}, {1,0,0,0}}, true, 0.2)
 	};
 
-	shared_net.data_manager->makePlayground();
+	data_manager.makePlayground();
 
 
-	get<DataManager::Playground>(shared_net.data_manager->data_source).switches = myswitches;
+	get<DataManager::Playground>(data_manager.data_source).switches = myswitches;
 
 
-	shared_net.runPlayground(1000, 10000, true, 2);
+	data_manager.runPlayground(1000, 10000, true, 2);
 }
 
 
@@ -177,16 +182,17 @@ void logicAssay(){
 	transmitter_2.coordinates = vector<NeuronPointer>(shared_net.sub_networks[0]->neurons.begin()+8, shared_net.sub_networks[0]->neurons.begin() + 12);
 	receiver_2.coordinates = vector<NeuronPointer>(shared_net.sub_networks[1]->neurons.begin(), shared_net.sub_networks[1]->neurons.begin() + 2);
 
-    
+    DataManager data_manager(&shared_net);
+
 	for(DataTerminal t : {transmitter_1, transmitter_2, receiver_1, receiver_2}){
-		shared_net.data_manager->terminals.push_back(make_unique<DataTerminal>(move(t))); //yes I know there's no point in assigning ids if everything just mentions them by vector index but uhm uuuhm uuuuuuh
+		data_manager.terminals.push_back(make_unique<DataTerminal>(move(t))); //yes I know there's no point in assigning ids if everything just mentions them by vector index but uhm uuuhm uuuuuuh
 	}
 
 	using Rule = DataManager::LogicTest::LogicRule;
 
 	vector<Rule> rules = {
-		Rule(shared_net.data_manager->terminals[0].get(), shared_net.data_manager->terminals[1].get(), 4),
-		Rule(shared_net.data_manager->terminals[2].get(), shared_net.data_manager->terminals[3].get(), 4)
+		Rule(data_manager.terminals[0].get(), data_manager.terminals[1].get(), 4),
+		Rule(data_manager.terminals[2].get(), data_manager.terminals[3].get(), 4)
 	};
     //dataset is [rule/transmitter][datapoint][bit]-shaped
 
@@ -195,15 +201,14 @@ void logicAssay(){
 		{{1,1,0,0},{1,1,1,1},{1,0,1,0},{1,0,0,1}},
 	};
 
-	shared_net.data_manager->makeLogicTest();
+	data_manager.makeLogicTest();
 
-	get<DataManager::LogicTest>(shared_net.data_manager->data_source).rules = rules;
+	get<DataManager::LogicTest>(data_manager.data_source).rules = rules;
  	
  	//size_t iterations, size_t window, size_t rest_time, vector<vector<vector<uint8_t>>> dataset, int optimize_period
-	shared_net.runLogicTest(10000, 1000, 10, dataset, 10, "test.csv");
+	data_manager.runLogicTest(10000, 1000, 10, dataset, 10, "test.csv");
 }
 
-//PROBLEM: TARGETS MUST NOT REPEAT-> TODO: sum same-target scores  SHaredNet::runDataset
 //Convention: merge neurons at the end of the vector (neurons[size -i]) and apply terminals to the beggining (neurons[i]), so you're less likely to have merged neurons in terminals (which wouldn't break everything but the terminal would still only refer to the predesignated network)
 using namespace std;
 int main(int argc, char *argv[]){

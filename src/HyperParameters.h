@@ -10,7 +10,7 @@ struct HyperParameters {
 
     double lr = 0.1;
     double reg = 0.01;
-    double entropy_factor = 2.0;
+    double entropy_factor = 1.0;
     double decay = 0.1;
     double u_decay = 0.1;
     double determinism = 0.1;
@@ -20,7 +20,7 @@ struct HyperParameters {
 
     std::vector<uint8_t> log_scale = {true, false, false, false, false, false, false, false, false};
     std::vector<std::pair<double,double>> limits = {
-        {1e-5,1.0},{0.0,2.0},{0.0,30.0},{0.0,1.0},{0.0,1.0},{0.0,1.0},{-5.0,5.0}, {0.0,1.0}, {0.0, 1.0}
+        {1e-5,1.0},{0.0,1.0},{0.0,1.0},{0.0,1.0},{0.0,1.0},{0.0,1.0},{-5.0,5.0}, {0.0,1.0}, {0.0, 0.1}
     };
 
 

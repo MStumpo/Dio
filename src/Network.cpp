@@ -132,15 +132,22 @@ void Network::AdjMatrix::updateAdj() { //reward should be between 0 and 1. In ca
             double reward_factor2 = isnan(data[i][j]->sender->reward) ? 1.0: max(min(1-data[i][j]->sender->reward,2.0),0.0);
 
             data[i][j]->value += parent.hp.lr*(
-                reward_factor1*(data[i][j]->U*data[i][j]->sender->value)/(1+exp(-E[j]*parent.hp.entropy_factor))
-                //- reward_factor2*parent.hp.reg*data[i][j]->value*data[i][j]->destination->trace*abs(C[i][j])/N 
-                - reward_factor2*parent.hp.alpha*data[i][j]->value*(1-data[i][j]->destination->trace)*abs(C[i][j])/sqrt(N) //for some reason it behaves really well when alpha = 0.2
-                );
-            data[i][j]->value = max(-1.0, min(1.0, data[i][j]->value)); 
+                //reward_factor1*(data[i][j]->U*data[i][j]->sender->value)/(1+exp(-E[j]*parent.hp.entropy_factor))
+                //- reward_factor2*parent.hp.reg*max(data[i][j]->value - parent.hp.alpha,0.0)*data[i][j]->destination->trace*abs(C[i][j])
+                
+                reward_factor1*(data[i][j]->U*data[i][j]->sender->value)*E[j]
+                - reward_factor2*data[i][j]->value*parent.hp.reg*data[i][j]->destination->trace*max(C[i][j]*(data[i][j]->value - parent.hp.alpha),0.0)
+                
 
+                
+                );
+
+
+            data[i][j]->value = max(-1.0, min(1.0, data[i][j]->value)); 
+            //data[i][j]->value = tanh(data[i][j]->value);
 	        //printf("DEBUG %f \n", E[j]);
         }
-        data[i][0]->sender->reward = NAN; //because neurons[i] == 
+        parent.neurons[i]->reward = NAN;
     }
 }
 

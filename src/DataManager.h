@@ -7,6 +7,7 @@
 #include <variant>
 
 #include "Network.h"
+#include "SharedNetwork.h"
 #include "HyperOptimizer.h"
 #include "HyperParameters.h"
 #include "DataTerminal.h"
@@ -19,6 +20,7 @@ struct DataManager
     SharedNetwork* shared_network;
     vector<unique_ptr<DataTerminal>> terminals;
     void createNewTerminal(int id, size_t size, bool calibration);
+    void bindTerminalNeurons(size_t terminal_index, size_t network_index, vector<size_t> neuron_indexes, vector<bool> calibration);
 
     struct ScoreCalculator
     {
@@ -121,4 +123,10 @@ struct DataManager
     void makeNethackManager(vector<int> input_indexes, int output_index);
     void makePlayground();
     void makeLogicTest();
+    void clampData();
+    void runDataset(int iterations, int train_window, int test_window, int null_window, int optimize_period , int verb, string out_file_name);
+    void runNethackOnline(int n_games, int verb);
+    void runPlayground(size_t iterations, size_t window, bool optimize, int verb);
+    void runLogicTest(size_t iterations, size_t window, size_t rest_time, vector<vector<vector<uint8_t>>> dataset, int optimize_period, string out_file_name);
+
 };
